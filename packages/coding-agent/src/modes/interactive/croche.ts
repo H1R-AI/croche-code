@@ -22,6 +22,8 @@ export interface CrocheView {
 	list: () => Promise<CrocheRow[]>;
 	rename: (name: string) => Promise<string>;
 	switchSession: (id: string | null) => Promise<void>;
+	/** The question whether this folder may instruct the agent. The answer counts from the next start. */
+	trust: () => { title: string; options: string[]; answer: (option: string) => boolean };
 	dev: boolean;
 }
 
@@ -35,12 +37,17 @@ const supported = new Set([
 	"settings",
 	"usage",
 	"copy",
+	"trust",
 	"hotkeys",
 	"quit",
 ]);
 
 export const crocheCommands = BUILTIN_SLASH_COMMANDS.filter((command) => supported.has(command.name)).map((command) =>
-	command.name === "quit" ? { name: "quit", description: "Quit Croche Code" } : command,
+	command.name === "quit"
+		? { name: "quit", description: "Quit Croche Code" }
+		: command.name === "trust"
+			? { name: "trust", description: "Choose whether this folder may instruct the agent" }
+			: command,
 );
 
 // The rows of /settings whose keys croche/settings.mjs keeps. Any other row would change nothing.

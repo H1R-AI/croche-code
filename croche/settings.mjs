@@ -59,7 +59,7 @@ class Storage{
 
 export function userSettings(cwd,agentDir){
  const storage=new Storage(new FileSettingsStorage(cwd,agentDir));
- // Pi asks before it uses a folder's own .pi files. We cannot ask yet, so they stay unused.
+ // Also in a folder that the user trusts, see trust.mjs.
  const settingsManager=SettingsManager.fromStorage(storage,{projectTrusted:false});
  return {settingsManager,problem:storage.unread?"Your settings are not used and changes are not saved, because ~/.croche-code/pi/settings.json cannot be read. Correct the file, then restart Croche Code.":""};
 }

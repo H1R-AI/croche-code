@@ -3564,6 +3564,7 @@ export class InteractiveMode {
 					return;
 				}
 				if (text === "/session") return this.showStatus(crocheSession(this.session, this.options.croche));
+				if (text === "/trust") return this.askCrocheTrust(this.options.croche);
 			}
 
 			if (text === "/settings") {
@@ -4657,6 +4658,8 @@ export class InteractiveMode {
 	}
 
 	private renderProjectTrustWarningIfNeeded(): void {
+		// Croche Code has its own notice among the warnings above.
+		if (this.options.croche) return;
 		if (this.settingsManager.isProjectTrusted() || !hasTrustRequiringProjectResources(this.sessionManager.getCwd())) {
 			return;
 		}
@@ -4669,9 +4672,7 @@ export class InteractiveMode {
 				() =>
 					theme.fg(
 						"warning",
-						this.options.croche
-							? `Croche Code doesn't use the ${CONFIG_DIR_NAME} and .agents/skills files of this folder yet.`
-							: `This project is not trusted. Project ${CONFIG_DIR_NAME} resources and packages are ignored. Use /trust to save a trust decision, then restart pi.`,
+						`This project is not trusted. Project ${CONFIG_DIR_NAME} resources and packages are ignored. Use /trust to save a trust decision, then restart pi.`,
 					),
 				1,
 				0,
@@ -5805,6 +5806,18 @@ export class InteractiveMode {
 				`Could not save project trust after reload: ${error instanceof Error ? error.message : String(error)}`,
 			);
 			return false;
+		}
+	}
+
+	private async askCrocheTrust(croche: CrocheView): Promise<void> {
+		try {
+			const { title, options, answer } = croche.trust();
+			const option = await this.showExtensionSelector(title, options);
+			if (option === undefined) return;
+			answer(option);
+			this.showStatus("Saved. It counts from /new or the next start.");
+		} catch (error) {
+			this.showError(error instanceof Error ? error.message : String(error));
 		}
 	}
 

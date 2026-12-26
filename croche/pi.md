@@ -23,9 +23,9 @@ Runtime paths are relative to `packages/`. Here `ui/` means `coding-agent/src/mo
 | `agent/src/agent-loop.ts` | Send only new input or current tool results | `history.test.mjs` includes ordinary Pi as a control |
 | `coding-agent/src/core/agent-session.ts` | Delegate history, compaction and auth, interrupt on steering, a line break after `/skill:name` | `history.test.mjs`, `adapter.test.mjs`, `check-binary-open.py` |
 | `coding-agent/src/core/client-identity.ts`, `coding-agent/src/core/model-runtime.ts`, `coding-agent/README.md` | Pi's Google sign-in client is out: Google approved it for Pi only | `git grep googleusercontent` finds only this line |
-| `coding-agent/src/core/package-manager.ts` | Export how Pi finds skills and templates | `check-binary-open.py` |
+| `coding-agent/src/core/package-manager.ts` | Export how Pi finds skills and templates | `trust.test.mjs`, `check-binary-open.py` |
 | `ui/components/settings-selector.ts` | Show only the settings that Croche Code keeps | `settings.test.mjs` |
-| `ui/interactive-mode.ts` | Croche commands, session switching and startup without Pi checks | `commands.test.mjs`, `adapter.test.mjs` |
+| `ui/interactive-mode.ts` | Croche commands, session switching, our question for `/trust`, and startup without Pi checks | `commands.test.mjs`, `adapter.test.mjs`, `check-binary-open.py` |
 | `ui/components/footer.ts` | Show prompt, target and plan percentage | `commands.test.mjs`, manually check after a turn |
 | `ui/components/model-selector.ts` | Use the parent's catalog without refreshing Pi | Manually open `/model` and check the plan choices |
 | `ui/components/thinking-selector.ts` | Label and filter the default profile | Manually search for Default in `/thinking` on a supported model |

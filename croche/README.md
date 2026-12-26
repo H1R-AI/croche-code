@@ -29,7 +29,7 @@ Croche Code uses your plan's development allowance. Switching models can charge 
 
 Put your instructions in `AGENTS.md` or `CLAUDE.md`. Croche Code reads these files from `~/.croche-code/pi`, the folder you start in and its parent folders. The start screen lists the files it loaded. Restart Croche Code to apply changes.
 
-The full prompt has a 32 KiB limit. If it is too long, Croche Code leaves your own skills out of the prompt, but you can still call them by name. If it still cannot start, shorten the instruction files named in the startup message.
+The full prompt has a 32 KiB limit. If it is too long, Croche Code leaves your own skills and the folder's out of the prompt, but you can still call them by name. If it still cannot start, shorten the instruction files named in the startup message.
 
 ## Skills and prompt templates
 
@@ -41,6 +41,14 @@ Croche's skills take priority over personal skills with the same name. Built-in 
 
 `/settings` saves your choices in `~/.croche-code/pi/settings.json`, in Pi's format. Put your own themes in `~/.croche-code/pi/themes`. Croche Code uses the settings for the theme, terminal, editor, images and Mermaid diagrams. It leaves all other settings in the file unused and unchanged, for example packages, models and compaction. Set the model with `/model` or in `~/.croche-code/config.json`.
 
+## Files of a project folder
+
+A folder can bring its own instructions for the agent: `.pi/SYSTEM.md`, `.pi/APPEND_SYSTEM.md`, `.pi/skills`, `.pi/prompts` and `.agents/skills`. Croche Code also finds `.agents/skills` in parent folders, up to the top of the Git repository, or in all of them if there is no repository. At the start it asks whether you trust the folder, and uses these files only after you choose Trust. Your answer also covers files that are added later. Change it with `/trust`.
+
+Without a terminal, for example with `croche-code "prompt"`, Croche Code cannot ask. It then uses only a saved answer.
+
+`AGENTS.md` and `CLAUDE.md` count without a question, as in Pi. A folder's `.pi/settings.json` stays unread even in a trusted folder, and so do its extensions, MCP servers and themes. Trust does not limit the agent. See [Permissions](#permissions-and-proxy).
+
 ## What differs from Pi
 
 | In Pi | In Croche Code |
@@ -51,8 +59,8 @@ Croche's skills take priority over personal skills with the same name. Built-in 
 | `/login`, `/logout` | Run `croche-code login` or `croche-code logout` in your shell. |
 | `/bug`, `/changelog`, update notices | For Croche Code help, write to support@h1r.ai. |
 | `/reload` | Restart Croche Code to pick up changes. |
-| Extensions, MCP and project trust | Extensions and MCP are off. Croche Code also skips the current folder's `.pi` files and `.agents/skills` until it can ask whether you trust the project. |
-| `/scoped-models`, `/trust` | Unavailable. |
+| Extensions and MCP | Off, also in a trusted folder. |
+| `/scoped-models` | Unavailable. |
 
 ## Permissions and proxy
 
