@@ -28,7 +28,7 @@ test("the question names what a folder brings, never the user's own skills, and 
  let asked;
  const answer=choice=>(title,options)=>{asked={title,options};return options[choice];};
  const closed=await folderTrust(cwd,agentDir,answer(-1));
- assert.equal(asked.title,`Trust this folder?\n${homeShown}/wo?rk?[2J\n\nIts files can then give the agent instructions: .pi/SYSTEM.md, ${baseShown}/.agents/skills.\n\nOnly trust folders whose content you know.`);
+ assert.equal(asked.title,`Trust this folder?\n${homeShown}/wo?rk?[2J\n\nIts files can then give the agent instructions: .pi/SYSTEM.md, ${baseShown}/.agents/skills.\n\nThe agent runs commands without asking. Only trust folders whose content you know.`);
  assert.deepEqual(asked.options,["Trust",`Trust parent folder (${homeShown})`,"Do not trust"]);
  assert.deepEqual([closed.trusted,closed.systemPrompt,closed.skills],[false,undefined,[]]);
  assert.match(closed.notice,/not trusted.*\/trust/);

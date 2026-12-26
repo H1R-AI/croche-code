@@ -38,7 +38,7 @@ export async function folderTrust(cwd,agentDir,ask){
   const entry=saved(),options=getProjectTrustOptions(cwd).map(option=>({...option,label:shown(option.label)}));
   const title=["Trust this folder?\n"+shown(cwd),
    names.length?"Its files can then give the agent instructions: "+names.join(", ")+".":"It has no .pi or .agents/skills files now. Your answer counts for later ones.",
-   "Only trust folders whose content you know.",
+   "The agent runs commands without asking. Only trust folders whose content you know.",
    ...entry?[`Saved answer: ${entry.decision?"Trust":"Do not trust"} (${shown(entry.path)})`]:[]].join("\n\n");
   return {title,options:options.map(({label})=>label),answer:label=>{
    const {trusted,updates}=options.find(option=>option.label===label);
