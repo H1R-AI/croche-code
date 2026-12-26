@@ -32,6 +32,7 @@ const supported = new Set([
 	"model",
 	"thinking",
 	"session",
+	"settings",
 	"usage",
 	"copy",
 	"hotkeys",
@@ -41,6 +42,29 @@ const supported = new Set([
 export const crocheCommands = BUILTIN_SLASH_COMMANDS.filter((command) => supported.has(command.name)).map((command) =>
 	command.name === "quit" ? { name: "quit", description: "Quit Croche Code" } : command,
 );
+
+// The rows of /settings whose keys croche/settings.mjs keeps. Any other row would change nothing.
+export const crocheSettings = new Set([
+	"show-images",
+	"image-width-cells",
+	"auto-resize-images",
+	"block-images",
+	"skill-commands",
+	"show-hardware-cursor",
+	"editor-padding",
+	"output-padding",
+	"autocomplete-max-visible",
+	"clear-on-shrink",
+	"terminal-progress",
+	"mermaid-rendering",
+	"quiet-startup",
+	"tui-mode",
+	"fullscreen-exit-output",
+	"fullscreen-scrollbar",
+	"fullscreen-copy-on-select",
+	"fullscreen-wheel-scroll-lines",
+	"theme",
+]);
 
 crocheCommands.push({ name: "usage", description: "Show plan usage and reset time" });
 

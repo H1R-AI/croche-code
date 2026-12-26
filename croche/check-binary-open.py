@@ -254,10 +254,27 @@ class BinaryOpen(unittest.TestCase):
             write_skill(home / ".agents/skills", "own", "a" * 1000, "offline-rule-body")
             for number in range(40):
                 write_skill(home / ".agents/skills", f"long-{number}", "a" * 1000)
+            # Pi would install this package at the start, with this command.
+            settings = home / ".croche-code/pi/settings.json"
+            npm = home / "npm"
+            npm.write_text(f"#!/bin/sh\ntouch '{home}/npm-ran'\n")
+            npm.chmod(0o755)
+            own = {"packages": ["npm:made-up"], "npmCommand": [str(npm)], "theme": "mine", "unknown": 1}
+            (home / ".croche-code/pi/themes").mkdir()
+            theme = Path(__file__).parents[1] / "packages/coding-agent/src/modes/interactive/theme/light.json"
+            (home / ".croche-code/pi/themes/mine.json").write_text(json.dumps({**json.loads(theme.read_text()), "name": "mine"}))
+            settings.write_text(json.dumps(own))
             child, enter, until, ended = session("New session", 60)
             until("/compact is a built-in command, so this template is not used")
             enter(b"/compact")
             until("Croche folds older context automatically.")
+            enter(b"/settings")
+            until("Auto-resize images")
+            enter(b"theme")
+            until("Select a theme")
+            enter(b"\x1b[A")  # From the user's own theme to the one above it.
+            enter(b"\x1b")
+            self.assertEqual(json.loads(settings.read_text()), {**own, "theme": "light"})
             for count, text, seen in ((2, b"/hi there", " offline-rule-there"),
                                       (4, b"\x1b[200~/skill:own\noffline-rule-more\x1b[201~", " offline-rule-body offline-rule-more"), (6, b"hello", "")):
                 enter(text)
@@ -274,6 +291,7 @@ class BinaryOpen(unittest.TestCase):
             until("Offline check: answered 6 messages")
             enter(b"/quit")
             self.assertEqual(ended(), 0)
+            self.assertFalse((home / "npm-ran").exists())
             # A quit leaves no lock. A killed container leaves one, which nobody in a new container can check.
             store = Path(options["env"]["HOME"]) / ".croche-code/workspaces"
             locks = lambda: [(file, record) for file in store.rglob("*.lock.*") for record in [json.loads(file.read_text())]

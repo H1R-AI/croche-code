@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { appSetupTool } from "./app-setup.mjs";
 import { useEnvProxy } from "./proxy.mjs";
+import { userSettings } from "./settings.mjs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { text as readAll } from "node:stream/consumers";
@@ -13,7 +14,6 @@ import { createAgentSessionServices, createAgentSessionFromServices, AgentSessio
 import { resolveModelReference } from "../packages/coding-agent/dist/core/model-resolver.js";
 import { collectAutoPromptEntries,collectAutoSkillEntries } from "../packages/coding-agent/dist/core/package-manager.js";
 import { SessionManager } from "../packages/coding-agent/dist/core/session-manager.js";
-import { SettingsManager } from "../packages/coding-agent/dist/core/settings-manager.js";
 import { createStartupTui,startStartupTui } from "../packages/coding-agent/dist/cli/startup-ui.js";
 import { flushStdout } from "../packages/coding-agent/dist/utils/flush-stdout.js";
 import { killTrackedDetachedChildren } from "../packages/coding-agent/dist/utils/shell.js";
@@ -40,12 +40,8 @@ export async function runPi(args) {
  const {dev,sdk,picker,runUsage,skills,...model}=await new Promise(done=>process.once("message",done));
  await useEnvProxy(process.env,()=>{}); // For the downloads of fd and ripgrep, as in Pi's own start. The launcher warned already.
  const cwd=process.cwd();
- const settingsManager=SettingsManager.inMemory({compaction:{enabled:false},retry:{enabled:false},
-  // These two are for our Pi. A Pi that the user has must not get them.
-  shellCommandPrefix:"unset PI_PACKAGE_DIR PI_CODING_AGENT_DIR"},
-  // Pi asks before it uses a folder's own .pi files. We cannot ask yet, so they stay unused.
-  {projectTrusted:false});
  const agentDir=process.env.PI_CODING_AGENT_DIR;
+ const {settingsManager,problem}=userSettings(cwd,agentDir);
  // The user's own skills and templates, from the places where Pi looks for them. Pi keeps the first skill of a name, so
  // ours come first. Pi's own search stays off: it would put the user's before ours, and could take a folder's too.
  const services=await createAgentSessionServices({cwd,settingsManager,agentDir,
@@ -110,7 +106,7 @@ export async function runPi(args) {
  if(!opened){process.exitCode=SHOWN_EXIT;return;}
  const {models,interrupted,pending,current}=opened;
  const warning=pending?`${pending} pending tool calls. ${interrupted} may have changed files. No automatic retries. The next prompt interrupts them.`:"";
- if(prompt.length)for(const line of [unlisted,warning])if(line)console.error(line);
+ if(prompt.length)for(const line of [problem,unlisted,warning])if(line)console.error(line);
  await installCatalog(services.modelRuntime,session,model,models,choice);
  if(current){
   if(current.name)session.setSessionName(current.name);
@@ -121,7 +117,7 @@ export async function runPi(args) {
  if(!prompt.length){
   const label=(current.name?current.name+" · ":"")+current.id.slice(0,8);
   const resumed=current.used!==null,earlier=resumed&&await rpc("earlier").catch(()=>{});
-  const view={dev,id:current.id,banner:resumed?"":"New session "+label,warnings:[unlisted,warning].filter(Boolean),
+  const view={dev,id:current.id,banner:resumed?"":"New session "+label,warnings:[problem,unlisted,warning].filter(Boolean),
    resumeNotice:resumed?"Resumed "+label+"."+(earlier?.all?"":(earlier?" Older":" Earlier")+" messages aren’t displayed."):undefined,
    earlier:earlier?earlierMessages(earlier.rows,model):[],
    list:()=>rpc("list"),rename:name=>rpc("name",name),switchSession:id=>rpc("switch",id),usage:refresh};

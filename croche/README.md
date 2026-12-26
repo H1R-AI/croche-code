@@ -16,6 +16,7 @@ Starting in the same folder continues its most recent conversation, including wh
 | `croche-code -p "Your prompt"` | The same for scripts: only the final answer goes to stdout. Text from a pipe goes before the prompt, as in `git diff \| croche-code -p "Review this"`. |
 | `croche-code --model <id>` | Start with this model. A part of the id also works, but can match a different model later. The conversation keeps the model. |
 | `croche-code --thinking high` | Start with this thinking level. Options go before the prompt. With `-p` they can also go after it. |
+| `/settings` | Change the theme and how the terminal looks and behaves. |
 | `/usage` | Check how much of your plan you have used and when it resets, if available. |
 | `/session` | See your conversation ID, model, and credits used in this run. |
 | `/quit` | Close Croche Code. |
@@ -36,6 +37,10 @@ Put your skills in `~/.croche-code/pi/skills` or `~/.agents/skills`. Put your te
 
 Croche's skills take priority over personal skills with the same name. Built-in command names are reserved. The start screen shows skipped skills and templates. A prompt passed from the shell stays literal, including `croche-code -- "/name"`.
 
+## Settings and themes
+
+`/settings` saves your choices in `~/.croche-code/pi/settings.json`, in Pi's format. Put your own themes in `~/.croche-code/pi/themes`. Croche Code uses the settings for the theme, terminal, editor, images and Mermaid diagrams. It leaves all other settings in the file unused and unchanged, for example packages, models and compaction. Set the model with `/model` or in `~/.croche-code/config.json`.
+
 ## What differs from Pi
 
 | In Pi | In Croche Code |
@@ -47,7 +52,7 @@ Croche's skills take priority over personal skills with the same name. Built-in 
 | `/bug`, `/changelog`, update notices | For Croche Code help, write to support@h1r.ai. |
 | `/reload` | Restart Croche Code to pick up changes. |
 | Extensions, MCP and project trust | Extensions and MCP are off. Croche Code also skips the current folder's `.pi` files and `.agents/skills` until it can ask whether you trust the project. |
-| Saved settings, `/settings`, `/scoped-models`, themes and `/trust` | Unavailable. |
+| `/scoped-models`, `/trust` | Unavailable. |
 
 ## Permissions and proxy
 

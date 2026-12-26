@@ -31,7 +31,7 @@ test("unavailable slash commands stay local on submit, follow-up and double Esca
   ["/compact remember this",/automatically.*No manual summary/],
   ["/login provider",/croche-code login/],["/logout",/croche-code logout/],
   ["/clone",/Branching/],["/fork 1",/Branching/],["/tree",/Branching/],
-  ...["/settings","/import file","/mcp","/reload","/share","/export","/trust","/bug","/unknown","/quit now","/model\tx","/skill:other"].map(c=>[c,/unavailable/])
+  ...["/settings now","/import file","/mcp","/reload","/share","/export","/trust","/bug","/unknown","/quit now","/model\tx","/skill:other"].map(c=>[c,/unavailable/])
  ]){
   session.isStreaming=false;
   await editor.onSubmit(command);
@@ -63,7 +63,7 @@ test("unavailable slash commands stay local on submit, follow-up and double Esca
   await keys.get("app.message.followUp")();
  }
  assert.deepEqual(sent,["/hi","/skill:own more"].flatMap(text=>[[text,"steer"],[text,"followUp"]]));
- assert.deepEqual(crocheCommands.map(c=>c.name).sort(),["copy","hotkeys","model","name","new","quit","resume","session","thinking","usage"]);
+ assert.deepEqual(crocheCommands.map(c=>c.name).sort(),["copy","hotkeys","model","name","new","quit","resume","session","settings","thinking","usage"]);
 });
 
 test("switching is idle-only on both slash and shortcut paths",async()=>{
