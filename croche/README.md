@@ -12,6 +12,10 @@ Starting in the same folder continues its most recent conversation, including wh
 | `/name Storage` | Name the conversation. Run `/name` to see its name. |
 | `/resume` or `croche-code --resume` | Pick a conversation from this folder. Search by name, date, or short ID. Press Esc to close the picker. |
 | `/model` | Pick a model between prompts. |
+| `croche-code "Your prompt"` | Answer one prompt in this folder, then exit. |
+| `croche-code -p "Your prompt"` | The same for scripts: only the final answer goes to stdout. Text from a pipe goes before the prompt, as in `git diff \| croche-code -p "Review this"`. |
+| `croche-code --model <id>` | Start with this model. A part of the id also works, but can match a different model later. The conversation keeps the model. |
+| `croche-code --thinking high` | Start with this thinking level. Options go before the prompt. With `-p` they can also go after it. |
 | `/usage` | Check how much of your plan you have used and when it resets, if available. |
 | `/session` | See your conversation ID, model, and credits used in this run. |
 | `/quit` | Close Croche Code. |

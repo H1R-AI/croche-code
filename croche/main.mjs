@@ -41,7 +41,7 @@ async function launch(args){
  if(parsed.kind==="notice"){console.error(parsed.message);process.exitCode=2;return;}
  if(parsed.kind==="help"){console.log(USAGE);return;}
  if(parsed.mode==="resume"&&!process.stdin.isTTY){console.error("Run croche-code --resume in an interactive terminal.");process.exitCode=2;return;}
- if(parsed.kind==="usage_error"){console.error(USAGE);process.exitCode=2;return;}
+ if(parsed.kind==="usage_error"||parsed.print&&!parsed.prompt.length&&process.stdin.isTTY){console.error(USAGE);process.exitCode=2;return;}
  proxy=await useEnvProxy();
  const home=realpathSync(homedir()),cwd=realpathSync(".");
  const root=directory(join(home,".croche-code"));
@@ -161,7 +161,7 @@ try{
  const shown=e.code==="corrupt_store"?"Saved session unavailable. Run croche-code --resume to choose another session.":
   e.code==="cloud_unreachable"?"Croche Cloud cannot be reached. Check your internet connection"+(proxy?" and your proxy settings (HTTPS_PROXY, HTTP_PROXY, NO_PROXY)":"")+".":
   e.code==="store_busy"?"Croche Code is already running in this folder. Close it first.":
-  /^(Could not verify the latest Croche skills|Croche Code is setting up an app|Unsafe |Run croche-code login|This preview requires|Incomplete login|Invalid verification|No eligible Croche models|No eligible configured model)/.test(e.message)?e.message:undefined;
+  /^(Could not verify the latest Croche skills|Croche Code is setting up an app|Unsafe |Run croche-code login|This preview requires|Incomplete login|Invalid verification|No model matches |No eligible Croche models|No eligible configured model)/.test(e.message)?e.message:undefined;
  if(shown)console.error(shown);
  // Not signed in is a choice or a first start, not a failure for the log.
  if(e.code!=="signed_out")recordFailure(logs,"launch",e,{quiet:!!shown});

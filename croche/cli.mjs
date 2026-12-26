@@ -18,6 +18,9 @@ Usage:
   croche-code -r, --resume    Pick a conversation in this folder.
   In the editor use /usage, /new, /resume and /name [name]. Folding is automatic.
   croche-code <prompt>     Answer one prompt in this folder, then exit.
+  croche-code -p, --print <prompt>  Print only the final answer. Text from a pipe goes before the prompt.
+  croche-code --model <name> [prompt]  Use another model of your plan, by its id or a part of it.
+  croche-code --thinking <level> [prompt]  off, minimal, low, medium, high, xhigh or max. Takes the nearest one of the model.
   croche-code --tools <list> [prompt]  Select Pi tools, e.g. +grep or read,ls (-t also works).
   croche-code login        Sign in with your Croche plan.
   croche-code logout       Sign out here, also from the account your apps use.
@@ -36,13 +39,16 @@ export function parseCommand(args){
   if(!rest.length)return {kind:first};
   return rest.every(help)?{kind:"help"}:{kind:"usage_error"};
  }
- const flags=[],run={kind:"run"};
- let end=0;
- while(args[end]?.startsWith("-")){
+ const flags=[],words=[],run={kind:"run"};
+ let end=0,literal=false;
+ // As in Pi, options can stand anywhere after -p, until "--". Without -p the first word ends them.
+ while(args[end]?.startsWith("-")||run.print&&end<args.length){
   const flag=args[end++];
-  if(flag==="--")break;
+  if(flag==="--"){literal=!words.length;break;}
+  if(!flag.startsWith("-")){words.push(flag);continue;}
   if(help(flag))return {kind:"help"};
-  if(flag==="--tools"||flag==="-t"){
+  if(flag==="-p"||flag==="--print")run.print=true;
+  else if(["--tools","-t","--model","--thinking"].includes(flag)){
    if(!args[end]||args[end].startsWith("-"))return {kind:"usage_error"};
    flags.push(flag,args[end++]);
   }else if(!run.mode&&(flag==="-c"||flag==="--continue"))run.mode="continue";
@@ -50,13 +56,14 @@ export function parseCommand(args){
   else return {kind:"usage_error"};
  }
  if(flags.length){
-  const {tools,diagnostics}=parseArgs(flags);
+  const {tools,model,thinking,diagnostics}=parseArgs(flags);
   if(diagnostics.length)return {kind:"usage_error"};
-  run.tools=tools;
+  Object.assign(run,tools&&{tools},model&&{model},thinking&&{thinking});
  }
- if(run.mode==="resume"&&args.length>end)return {kind:"usage_error"};
- if(args[end-1]!=="--"&&isSlash(args[end]))return slashHelp(args.slice(end));
- if(end)run.prompt=args.slice(end);
+ words.push(...args.slice(end));
+ if(run.mode==="resume"&&(words.length||run.print))return {kind:"usage_error"};
+ if(!literal&&isSlash(words[0]))return slashHelp(words);
+ if(end)run.prompt=words;
  return run;
 }
 

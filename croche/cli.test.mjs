@@ -13,7 +13,7 @@ test("help never starts a sign-in, and login and logout take no options",()=>{
  assert.deepEqual(parseCommand(["login"]),{kind:"login"});
  assert.deepEqual(parseCommand(["logout"]),{kind:"logout"});
  assert.deepEqual(parseCommand(["--version"]),{kind:"version"});
- for(const args of [["-p","hello"],["--probe","/etc/passwd"],["--tools","read","--bad"],["-t","--help"]])
+ for(const args of [["--probe","/etc/passwd"],["--tools","read","--bad"],["-t","--help"]])
   assert.equal(parseCommand(args).kind,"usage_error");
  assert.deepEqual(parseCommand(["--","--bad"]),{kind:"run",prompt:["--bad"]});
  assert.match(parseCommand(["/compact","instructions"]).message,/automatically/);
@@ -33,7 +33,18 @@ test("help never starts a sign-in, and login and logout take no options",()=>{
 test("leading tool flags leave the prompt alone and reject invalid selections before sign-in",()=>{
  assert.deepEqual(parseCommand(["--tools","+grep"]),{kind:"run",tools:["+grep"],prompt:[]});
  assert.deepEqual(parseCommand(["-t","read, ls","explain","--tools"]),{kind:"run",tools:["read","ls"],prompt:["explain","--tools"]});
- for(const args of [["--tools"],["-t","read,+grep"]])assert.equal(parseCommand(args).kind,"usage_error");
+ for(const args of [["--tools"],["-t","read,+grep"],["--model"],["--model","-p","hi"],["--thinking","hard","hi"]])assert.equal(parseCommand(args).kind,"usage_error",args.join(" "));
+ const all={kind:"run",print:true,model:"flash",thinking:"high"};
+ for(const args of [["-p","fix it","--model","flash","--thinking","high"],["--model","flash","--thinking","high","--print","fix it"]])
+  assert.deepEqual(parseCommand(args),{...all,prompt:["fix it"]});
+ // With -p, options can stand between and after unquoted words, and a wrong one is never prompt text.
+ assert.deepEqual(parseCommand(["-p","fix","--model","flash","it","--thinking","high"]),{...all,prompt:["fix","it"]});
+ for(const wrong of [["--thinking","hard"],["--model"],["--unknown"]])assert.equal(parseCommand(["-p","fix","it",...wrong]).kind,"usage_error",wrong[0]);
+ assert.deepEqual(parseCommand(["-p","fix","--","the","--model"]),{kind:"run",print:true,prompt:["fix","the","--model"]});
+ assert.deepEqual(parseCommand(["fix","the","-p","--model"]),{kind:"run"});
+ assert.deepEqual(parseCommand(["-p"]),{kind:"run",print:true,prompt:[]});
+ assert.equal(parseCommand(["-p","/new"]).kind,"notice");
+ assert.deepEqual(parseCommand(["-p","--","/new"]),{kind:"run",print:true,prompt:["/new"]});
 });
 
 test("session options compose with tool selection and reject conflicting launch modes",()=>{
@@ -41,7 +52,7 @@ test("session options compose with tool selection and reject conflicting launch 
   assert.deepEqual(parseCommand([flag,"-t","read","hello"]),{kind:"run",mode:"continue",tools:["read"],prompt:["hello"]});
  for(const flag of ["-r","--resume"])
   assert.deepEqual(parseCommand(["--tools","read",flag]),{kind:"run",mode:"resume",tools:["read"],prompt:[]});
- for(const args of [["-r","-c"],["-r","path"],["--continue","--unknown"]])assert.equal(parseCommand(args).kind,"usage_error");
+ for(const args of [["-r","-c"],["-r","path"],["-r","-p"],["--continue","--unknown"]])assert.equal(parseCommand(args).kind,"usage_error");
 });
 
 test("the version line names the build, its SDK and its Cloud",()=>{

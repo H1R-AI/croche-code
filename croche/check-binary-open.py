@@ -127,6 +127,36 @@ class BinaryOpen(unittest.TestCase):
         self.assertEqual(self.reply("--tools", "+grep,+find,+ls"),
                          "Offline reply with tools bash croche_setup edit find grep ls read run_tool write")
 
+    # Not a step of the tests above: only here the answer shows what the model was asked, and stdin is a pipe.
+    def test_print_model_and_thinking(self):
+        with self.signed_in() as options:
+            settings = Path(options["env"]["HOME"]) / "check.json"
+            offline = json.loads(settings.read_text())
+
+            def ask(*args, piped=None, **check):
+                settings.write_text(json.dumps({**offline, **check}))
+                given = {**options, **({} if piped is None else {"stdin": None, "input": piped})}
+                result = subprocess.run([binary, *args], capture_output=True, timeout=60, **given)
+                print(args, result.returncode, repr(result.stdout), repr(result.stderr))
+                return result.returncode, result.stdout, result.stderr
+
+            other = "z-ai/glm-5.3-flash"
+            # The second start continues the conversation with its model, as it does after /model.
+            for args, piped, asked in ((("-p", "Sum", "up", "--thinking", "high", "--model", "glm-5.3-flash"), "a\nb\n", (other, "high", "a\nb\n\nSum up")),
+                                       (("-p",), "/hi", (other, "high", "/hi")),
+                                       (("--model", "deepseek/deepseek-v4.1-flash-1214:off", "hello"), None, ("deepseek/deepseek-v4.1-flash-1214", None, "hello"))):
+                code, answer, errors = ask(*args, piped=piped, showRequest=True)
+                seen = json.loads(answer)
+                self.assertEqual((code, errors, (seen["model"], seen.get("effort"), seen["prompt"])), (0, "", asked))
+            # Only the final answer, without the lines of the steps before it.
+            self.assertEqual(ask("-p", "hello", calls=[{"name": "bash", "arguments": {"command": "echo made"}}]), (0, "made\n\n", ""))
+            for args, piped, reason in ((("-p",), "", "There is no prompt. Pass it after -p or through a pipe."),
+                                        (("-p", "hello"), None, "[a-z_]+"),
+                                        (("-p", "hello", "there", "--model", "other"), None, r'No model matches "other"\. Your plan has: .+\.')):
+                code, answer, errors = ask(*args, piped=piped, refuse=True)
+                self.assertEqual((code, answer), (1, ""))
+                self.assertRegex(errors, rf"\A{reason}\n\Z")
+
     # Not a step of the tests above: only here the agent runs tools.
     def test_commands_run_as_the_user(self):
         """A command sees what it would see in Pi: the user's settings, tools and file mode. Our

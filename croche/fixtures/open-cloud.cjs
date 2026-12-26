@@ -15,7 +15,7 @@ globalThis.fetch=async(input,options)=>{
   return Response.json({sha:"0".repeat(40),truncated:false,tree:[...skills].map(([sha,{path}])=>({path,sha,mode:"100644",type:"blob"}))});
  for(const {path,text} of skills.values())if(url.endsWith("/"+path))return new Response(text);
  if(url==="https://openrouter.ai/api/v1/chat/completions"){
-  const {tools,messages}=JSON.parse(options.body),names=tools.map(tool=>tool.function.name).sort();
+  const {model:asked,tools,messages,reasoning}=JSON.parse(options.body),names=tools.map(tool=>tool.function.name).sort();
   const answer=(content,prompt_tokens=10)=>Response.json({id:"offline",model,usage:{cost:0.001,prompt_tokens,completion_tokens:content.length>>2},
    choices:[{finish_reason:"stop",message:{role:"assistant",content}}]});
   // The agent first makes these tool calls, one in each round, and then answers with their results.
@@ -23,6 +23,8 @@ globalThis.fetch=async(input,options)=>{
   if(next)return Response.json({id:"offline",model,usage:{cost:0.001,prompt_tokens:10,completion_tokens:10},choices:[{finish_reason:"tool_calls",
    message:{role:"assistant",content:null,tool_calls:[{id:"call_"+results.length,type:"function",function:{name:next.name,arguments:JSON.stringify(next.arguments)}}]}}]});
   if(check.calls)return answer(results.join("\n"));
+  if(check.refuse)return Response.json({error:{code:400,message:"Offline refusal"}},{status:400});
+  if(check.showRequest)return answer(JSON.stringify({model:asked,effort:reasoning?.effort,prompt:messages.at(-1).content}));
   // Long replies with their real size, so Core soon summarizes, and a summary that takes this many seconds.
   const seconds=check.summarySeconds;
   // Which of the check's files reached the model: instructions and skills, then templates and skills that the user called.
