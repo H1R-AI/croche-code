@@ -199,7 +199,7 @@ import { TreeSelectorComponent } from "./components/tree-selector.ts";
 import { TrustSelectorComponent } from "./components/trust-selector.ts";
 import { UserMessageComponent } from "./components/user-message.ts";
 import { UserMessageSelectorComponent } from "./components/user-message-selector.ts";
-import { type CrocheView, callsLoaded, crocheCommands, crocheNotice, crocheSession, getLastAnswer, thinkingLabel } from "./croche.ts";
+import { type CrocheView, callsLoaded, crocheCommands, crocheNotice, crocheSession, crocheSettings, getLastAnswer, thinkingLabel } from "./croche.ts";
 import { editInExternalEditor } from "./external-editor.ts";
 import { refreshModelCatalogs } from "./model-catalog-refresh.ts";
 import { getModelSearchPenalty, getModelSearchText } from "./model-search.ts";
@@ -5393,6 +5393,7 @@ export class InteractiveMode {
 			const defaultModel = defaultProvider && defaultModelId ? `${defaultProvider}/${defaultModelId}` : "not set";
 			selector = new SettingsSelectorComponent(
 				{
+					only: this.options.croche ? crocheSettings : undefined,
 					autoCompact: this.session.autoCompactionEnabled,
 					defaultModel,
 					currentModel: this.session.model,

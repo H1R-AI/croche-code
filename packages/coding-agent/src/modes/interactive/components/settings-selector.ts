@@ -60,6 +60,8 @@ const DEFAULT_PROJECT_TRUST_BY_LABEL = new Map(
 );
 
 export interface SettingsConfig {
+	/** Show only these rows. */
+	only?: ReadonlySet<string>;
 	autoCompact: boolean;
 	defaultModel: string;
 	currentModel?: Model<any>;
@@ -915,7 +917,7 @@ export class SettingsSelectorComponent extends Container {
 		this.addChild(new DynamicBorder());
 
 		this.settingsList = new SettingsList(
-			items,
+			config.only ? items.filter((item) => config.only?.has(item.id)) : items,
 			10,
 			getSettingsListTheme(),
 			(id, newValue) => {
