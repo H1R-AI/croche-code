@@ -4,11 +4,13 @@ import { appSetupTool } from "./app-setup.mjs";
 import { useEnvProxy } from "./proxy.mjs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { text as readAll } from "node:stream/consumers";
 import { MAX_SYSTEM_PROMPT_BYTES,outputCeiling,SHOWN_EXIT } from "./boundary.mjs";
 import { parseCommand,printAnswer } from "./cli.mjs";
 import { earlierMessages } from "./earlier.mjs";
 import { createAssistantMessageEventStream } from "../packages/ai/dist/utils/event-stream.js";
 import { createAgentSessionServices, createAgentSessionFromServices, AgentSessionRuntime } from "../packages/coding-agent/dist/core/agent-session-runtime.js";
+import { resolveModelReference } from "../packages/coding-agent/dist/core/model-resolver.js";
 import { collectAutoPromptEntries,collectAutoSkillEntries } from "../packages/coding-agent/dist/core/package-manager.js";
 import { SessionManager } from "../packages/coding-agent/dist/core/session-manager.js";
 import { SettingsManager } from "../packages/coding-agent/dist/core/settings-manager.js";
@@ -50,7 +52,12 @@ export async function runPi(args) {
  resourceLoaderOptions:{noExtensions:true,noThemes:true,noSkills:true,noPromptTemplates:true,
   additionalSkillPaths:[...skills?[skills]:[],...collectAutoSkillEntries(join(agentDir,"skills"),"pi"),...collectAutoSkillEntries(join(homedir(),".agents/skills"),"agents")],
   additionalPromptTemplatePaths:collectAutoPromptEntries(join(agentDir,"prompts")),promptsOverride:freeNames}});
- const {tools:selection,prompt=args}=parseCommand(args);
+ const {tools:selection,prompt=args,print,...choice}=parseCommand(args);
+ if(print&&!process.stdin.isTTY){
+  const all=[(await readAll(process.stdin)).trim(),prompt.join(" ")].filter(Boolean).join("\n\n");
+  if(!all){console.error("There is no prompt. Pass it after -p or through a pipe.");process.exitCode=SHOWN_EXIT;return;}
+  prompt.splice(0,prompt.length,all);
+ }
  const setup=appSetupTool(rpc,!prompt.length,{sdk});
  const {session}=await createAgentSessionFromServices({services,sessionManager:SessionManager.inMemory(cwd),model,
  customTools:skills?[setup.tool]:[],thinkingLevel:"off",tools:selection});
@@ -104,7 +111,7 @@ export async function runPi(args) {
  const {models,interrupted,pending,current}=opened;
  const warning=pending?`${pending} pending tool calls. ${interrupted} may have changed files. No automatic retries. The next prompt interrupts them.`:"";
  if(prompt.length)for(const line of [unlisted,warning])if(line)console.error(line);
- await installCatalog(services.modelRuntime,session,model,models);
+ await installCatalog(services.modelRuntime,session,model,models,choice);
  if(current){
   if(current.name)session.setSessionName(current.name);
   await rpc("ready");
@@ -132,15 +139,24 @@ export async function runPi(args) {
   void refresh();
   return mode.run();
  }
+ let answer;
  try{
   session.subscribe(e=>{
    if(e.type==="message_end"&&e.message.role==="assistant"){
+    answer=e.message;
+    if(print)return;
     const shown=printAnswer({body:text(e.message),reason:e.message.errorMessage});
     if(shown)process.exitCode=shown;
    }
   });
   // A prompt in the command line is literal: main.mjs answers a slash command itself, unless "--" is before it.
   await session.prompt(prompt.join(" "),{expandPromptTemplates:false});
+  // As in Pi: a script gets the final answer alone on stdout, or nothing there and the reason on stderr.
+  if(print&&answer){
+   if(answer.errorMessage){console.error(answer.errorMessage);process.exitCode=SHOWN_EXIT;}
+   else console.log(text(answer));
+   await flushStdout();
+  }
  }finally{await runtime.dispose();}
 }
 
@@ -161,7 +177,7 @@ export function piSystemPrompt(prompt,skills,own){
 
 // pi calls the model's default setting "minimal". Croche names it "default".
 const toPi=level=>level==="default"?"minimal":level;
-export async function installCatalog(runtime,session,base,models){
+export async function installCatalog(runtime,session,base,models,{model,thinking}={}){
  // Keep the launcher's passive turnTokens target in base.contextWindow across model switches.
  const choices=models.map(m=>({...base,id:m.id,name:m.label||m.id,
   maxTokens:Math.min(m.maxOutputTokens??base.maxTokens,outputCeiling(models,m.id)??Infinity),
@@ -174,8 +190,12 @@ export async function installCatalog(runtime,session,base,models){
  const lookup=(provider,id)=>choices.find(m=>m.provider===provider&&m.id===id);
  Object.assign(runtime,{getAvailableSnapshot:()=>choices,getModel:lookup,getPhysicalModel:lookup,
   checkAuth:async provider=>provider==="croche",hasConfiguredAuth:provider=>provider==="croche"});
- await session.setModel(lookup("croche",current.id));
- session.setThinkingLevel(toPi(current.level));
+ // Pi's own matching for --model. Pi would send an unknown name as it is. Croche serves only the models of the plan.
+ const wanted=model?resolveModelReference({text:model,provider:"croche",thinkingSuffix:"strict",fuzzy:true},choices,()=>true):undefined;
+ if(wanted&&!wanted.model)throw Error(`No model matches "${model}". Your plan has: ${models.map(m=>m.id).join(", ")}.`);
+ const chosen=wanted?models.find(m=>m.id===wanted.model.id):current;
+ await session.setModel(lookup("croche",chosen.id));
+ session.setThinkingLevel(thinking??wanted?.thinkingLevel??toPi(chosen.level));
 }
 
 export function installStream(session,model,rpc,setDelta){

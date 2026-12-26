@@ -280,6 +280,14 @@ test("pi cycles through the served models and reasoning levels",async t=>{
  assert.deepEqual(session.getAvailableThinkingLevels(),["low","high"]);
  await session.cycleModel();
  assert.equal(session.model.id,"one");
+ // --model and --thinking: Pi's matching and its nearest level, only among the served models.
+ const served=[{id:"lab/one",reasoning:["off","default"],level:"default",selected:true},{id:"lab/two",label:"Second",reasoning:["low","high"],level:"low"}];
+ for(const [choice,id,level] of [[{model:"lab/two"},"lab/two","low"],[{model:"second:high"},"lab/two","high"],[{model:"croche/lab/two",thinking:"max"},"lab/two","high"],
+  [{thinking:"off"},"lab/one","off"],[{},"lab/one","minimal"]]){
+  await installCatalog(runtime,session,model,served,choice);
+  assert.deepEqual([session.model.id,session.thinkingLevel],[id,level],JSON.stringify(choice));
+ }
+ await assert.rejects(installCatalog(runtime,session,model,served,{model:"other"}),{message:'No model matches "other". Your plan has: lab/one, lab/two.'});
 });
 
 test("a flagship model shows at most the flagship output ceiling; an efficient one keeps its cap",async t=>{
