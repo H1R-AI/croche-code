@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { appSetupTool } from "./app-setup.mjs";
 import { useEnvProxy } from "./proxy.mjs";
 import { userSettings } from "./settings.mjs";
+import { folderTrust,shown } from "./trust.mjs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { text as readAll } from "node:stream/consumers";
@@ -14,7 +15,7 @@ import { createAgentSessionServices, createAgentSessionFromServices, AgentSessio
 import { resolveModelReference } from "../packages/coding-agent/dist/core/model-resolver.js";
 import { collectAutoPromptEntries,collectAutoSkillEntries } from "../packages/coding-agent/dist/core/package-manager.js";
 import { SessionManager } from "../packages/coding-agent/dist/core/session-manager.js";
-import { createStartupTui,startStartupTui } from "../packages/coding-agent/dist/cli/startup-ui.js";
+import { createStartupTui,showStartupSelector,startStartupTui } from "../packages/coding-agent/dist/cli/startup-ui.js";
 import { flushStdout } from "../packages/coding-agent/dist/utils/flush-stdout.js";
 import { killTrackedDetachedChildren } from "../packages/coding-agent/dist/utils/shell.js";
 import { CrocheSessionSelector } from "../packages/coding-agent/dist/modes/interactive/components/croche-session-selector.js";
@@ -42,18 +43,23 @@ export async function runPi(args) {
  const cwd=process.cwd();
  const agentDir=process.env.PI_CODING_AGENT_DIR;
  const {settingsManager,problem}=userSettings(cwd,agentDir);
- // The user's own skills and templates, from the places where Pi looks for them. Pi keeps the first skill of a name, so
- // ours come first. Pi's own search stays off: it would put the user's before ours, and could take a folder's too.
- const services=await createAgentSessionServices({cwd,settingsManager,agentDir,
- resourceLoaderOptions:{noExtensions:true,noThemes:true,noSkills:true,noPromptTemplates:true,
-  additionalSkillPaths:[...skills?[skills]:[],...collectAutoSkillEntries(join(agentDir,"skills"),"pi"),...collectAutoSkillEntries(join(homedir(),".agents/skills"),"agents")],
-  additionalPromptTemplatePaths:collectAutoPromptEntries(join(agentDir,"prompts")),promptsOverride:freeNames}});
  const {tools:selection,prompt=args,print,...choice}=parseCommand(args);
  if(print&&!process.stdin.isTTY){
   const all=[(await readAll(process.stdin)).trim(),prompt.join(" ")].filter(Boolean).join("\n\n");
   if(!all){console.error("There is no prompt. Pass it after -p or through a pipe.");process.exitCode=SHOWN_EXIT;return;}
   prompt.splice(0,prompt.length,all);
  }
+ const terminal=!prompt.length&&process.stdin.isTTY&&process.stdout.isTTY;
+ // The picker only starts the next process, and that one asks.
+ const trust=picker?undefined:await folderTrust(cwd,agentDir,terminal?(title,options)=>
+  showStartupSelector(settingsManager,title,options.map(label=>({label,value:label})),"permission"):undefined);
+ // The skills and templates of a trusted folder and of the user, from the places where Pi looks for them. Pi keeps the
+ // first of a name, so ours come first. Pi's own search stays off: it would put the others before ours.
+ const services=await createAgentSessionServices({cwd,settingsManager,agentDir,
+ resourceLoaderOptions:{noExtensions:true,noThemes:true,noSkills:true,noPromptTemplates:true,
+  additionalSkillPaths:[...skills?[skills]:[],...trust?.skills??[],...collectAutoSkillEntries(join(agentDir,"skills"),"pi"),...collectAutoSkillEntries(join(homedir(),".agents/skills"),"agents")],
+  additionalPromptTemplatePaths:[...trust?.prompts??[],...collectAutoPromptEntries(join(agentDir,"prompts"))],promptsOverride:freeNames,
+  systemPrompt:trust?.systemPrompt,appendSystemPrompt:trust?.appendSystemPrompt}});
  const setup=appSetupTool(rpc,!prompt.length,{sdk});
  const {session}=await createAgentSessionFromServices({services,sessionManager:SessionManager.inMemory(cwd),model,
  customTools:skills?[setup.tool]:[],thinkingLevel:"off",tools:selection});
@@ -89,14 +95,17 @@ export async function runPi(args) {
  if(own.length&&Buffer.byteLength(instructions())>MAX_SYSTEM_PROMPT_BYTES){
   for(const skill of own)skill.disableModelInvocation=true;
   session.setActiveToolsByName(session.getActiveToolNames());
-  unlisted="The agent does not see your own skills, because the list is too long. You can still use /skill:name.";
+  unlisted="The agent does not see your own skills"+(trust.skills.length?" or this folder’s":"")+", because the list is too long. You can still use /skill:name.";
  }
  wrapTools(agent.state.tools,rpc,skills);
  const tools=agent.state.tools.map(({name,description,parameters})=>({name,description,parameters}));
  const systemPrompt=instructions(),size=Buffer.byteLength(systemPrompt);
  // Never without the user's instructions, and never with only a part of them.
  if(size>MAX_SYSTEM_PROMPT_BYTES){
-  const files=services.resourceLoader.getAgentsFiles().agentsFiles.map(({path,content})=>"\n  "+path.replace(/\p{C}/gu,"?")+" ("+Buffer.byteLength(content)+" bytes)");
+  const loader=services.resourceLoader;
+  const prompts=[[loader.getSystemPromptSource(),loader.getSystemPrompt()],[loader.getAppendSystemPromptSources()[0],loader.getAppendSystemPrompt()[0]]]
+   .flatMap(([source,content])=>source?[{path:source.path,content}]:[]);
+  const files=[...prompts,...loader.getAgentsFiles().agentsFiles].map(({path,content})=>"\n  "+shown(path)+" ("+Buffer.byteLength(content)+" bytes)");
   console.error("The agent's instructions are too long: "+size+" bytes, and the limit is "+MAX_SYSTEM_PROMPT_BYTES+"."+(files.length?" Make these files shorter:"+files.join(""):""));
   process.exitCode=SHOWN_EXIT;
   return;
@@ -106,7 +115,7 @@ export async function runPi(args) {
  if(!opened){process.exitCode=SHOWN_EXIT;return;}
  const {models,interrupted,pending,current}=opened;
  const warning=pending?`${pending} pending tool calls. ${interrupted} may have changed files. No automatic retries. The next prompt interrupts them.`:"";
- if(prompt.length)for(const line of [problem,unlisted,warning])if(line)console.error(line);
+ if(prompt.length)for(const line of [problem,trust.notice,unlisted,warning])if(line)console.error(line);
  await installCatalog(services.modelRuntime,session,model,models,choice);
  if(current){
   if(current.name)session.setSessionName(current.name);
@@ -117,10 +126,10 @@ export async function runPi(args) {
  if(!prompt.length){
   const label=(current.name?current.name+" · ":"")+current.id.slice(0,8);
   const resumed=current.used!==null,earlier=resumed&&await rpc("earlier").catch(()=>{});
-  const view={dev,id:current.id,banner:resumed?"":"New session "+label,warnings:[problem,unlisted,warning].filter(Boolean),
+  const view={dev,id:current.id,banner:resumed?"":"New session "+label,warnings:[problem,trust.notice,unlisted,warning].filter(Boolean),
    resumeNotice:resumed?"Resumed "+label+"."+(earlier?.all?"":(earlier?" Older":" Earlier")+" messages aren’t displayed."):undefined,
    earlier:earlier?earlierMessages(earlier.rows,model):[],
-   list:()=>rpc("list"),rename:name=>rpc("name",name),switchSession:id=>rpc("switch",id),usage:refresh};
+   list:()=>rpc("list"),rename:name=>rpc("name",name),switchSession:id=>rpc("switch",id),trust:trust.question,usage:refresh};
   let generation=0;
   async function refresh(){
    const pending=++generation;

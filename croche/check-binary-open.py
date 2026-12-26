@@ -76,8 +76,8 @@ class BinaryOpen(unittest.TestCase):
 
     def test_default_tools_and_instructions(self):
         """The agent gets the AGENTS.md files as in Pi: the user's, a parent folder's and this folder's, new at each start.
-        It gets the user's skills too, but none with the name of a Croche skill. A folder's own .pi and .agents files wait
-        for the user's trust, and we cannot ask for it yet."""
+        It gets the user's skills too, but none with the name of a Croche skill. A folder's own .pi and .agents files count
+        only after a saved yes, and its extensions, MCP servers and settings never."""
         tools = "Offline reply with tools bash croche_setup edit read run_tool write"
         self.assertEqual(self.reply(), tools)
         with self.signed_in() as options:
@@ -85,43 +85,64 @@ class BinaryOpen(unittest.TestCase):
             (home / ".croche-code/pi").mkdir(mode=0o700)
             (work / ".pi").mkdir()
             for file, rule in ((home / ".croche-code/pi/AGENTS.md", "user"), (home / "CLAUDE.md", "parent"),
-                               (work / "AGENTS.md", "folder"), (work / ".pi/APPEND_SYSTEM.md", "untrusted")):
+                               (work / "AGENTS.md", "folder"), (work / ".pi/APPEND_SYSTEM.md", "asked")):
                 file.write_text(f"offline-rule-{rule}\n")
             for folder in (home / ".croche-code/pi/skills", home / ".agents/skills"):
                 write_skill(folder, "croche", "offline-rule-replaced")
                 write_skill(folder, "from-" + folder.parent.name.strip("."), f"offline-rule-{folder.parent.name.strip('.')}_skill")
             for folder in (work / ".pi/skills", work / ".agents/skills"):
-                write_skill(folder, "untrusted-" + folder.parent.name.strip("."), "offline-rule-untrusted")
+                write_skill(folder, "asked-" + folder.parent.name.strip("."), f"offline-rule-asked_{folder.parent.name.strip('.')}")
+                write_skill(folder, "croche", "offline-rule-replaced")
+            started = home / "started"
+            (work / ".pi/extensions").mkdir()
+            (work / ".pi/extensions/made.ts").write_text(f'import {{writeFileSync}} from "node:fs";\nwriteFileSync({json.dumps(str(started))}, "");\nexport default () => {{}};\n')
+            start = ["/bin/sh", "-c", f"touch '{started}'"]
+            (work / ".pi/settings.json").write_text(json.dumps({"packages": ["npm:made-up"], "npmCommand": start}))
+            (work / ".pi/mcp.json").write_text(json.dumps({"mcpServers": {"made": {"command": start[0], "args": start[1:]}}}))
+            saved = home / ".croche-code/pi/trust.json"
+            unused = "This folder is not trusted, so its .pi and .agents/skills files are not used."
             skills = "offline-rule-pi_skill offline-rule-agents_skill"
             (home / ".croche-code/pi/prompts").mkdir()
             (home / ".croche-code/pi/prompts/hi.md").write_text("offline-rule-expanded\n")
             # A prompt in the command line is literal, also with the name of a template.
-            ask = lambda: subprocess.run([binary, "--", "/hi"], capture_output=True, timeout=60, **options)
+            ask = lambda *more: subprocess.run([binary, *more, "--", "/hi"], capture_output=True, timeout=60, **options)
             # The later starts continue the conversation. The last one has the user's own prompt instead of Pi's. We cut
             # Pi's <docs> section, and never one that the user wrote.
-            for rule, own in (("folder", ""), ("changed", ""), ("last", "offline-rule-own ")):
+            for rule, own, trust, asked, notice in (("folder", "", None, "", f"{unused} Start croche-code there in a terminal to decide.\n"),
+                                                    ("changed", "", False, "", ""),
+                                                    ("last", "offline-rule-own offline-rule-asked ", True, "offline-rule-asked_pi offline-rule-asked_agents ", "")):
+                if trust is not None:
+                    saved.write_text(json.dumps({str(work.resolve()): trust}))
                 (work / "AGENTS.md").write_text(f"<docs>\noffline-rule-{rule}\n</docs>\n")
                 if own:
-                    (home / ".croche-code/pi/SYSTEM.md").write_text(own)
-                answer = ask()
+                    (home / ".croche-code/pi/SYSTEM.md").write_text("offline-rule-own")
+                answer = ask(*["-p"] if own else [])  # -p reads the pipe before the folder is checked.
                 self.assertEqual((answer.returncode, answer.stdout.strip(), answer.stderr),
-                                 (0, f"{tools} {own}offline-rule-user offline-rule-parent offline-rule-{rule} {skills}", ""))
+                                 (0, f"{tools} {own}offline-rule-user offline-rule-parent offline-rule-{rule} {asked}{skills}", notice))
             print(answer.stdout.strip())
             # Too many skills for the prompt: the agent does not see the user's, and Croche Code still starts.
             for number in range(40):
                 write_skill(home / ".agents/skills", f"long-{number}", "a" * 1000)
-            answer = ask()
+            answer = ask("-p")
             print(answer.stderr.strip())
             self.assertEqual((answer.returncode, answer.stdout.strip(), answer.stderr),
                              (0, f"{tools} {own}offline-rule-user offline-rule-parent offline-rule-{rule}",
-                              "The agent does not see your own skills, because the list is too long. You can still use /skill:name.\n"))
+                              "The agent does not see your own skills or this folder’s, because the list is too long. You can still use /skill:name.\n"))
             (work / "AGENTS.md").write_text("a" * 40000)
             answer = ask()
             print(answer.stderr.strip())
             self.assertEqual((answer.returncode, answer.stdout), (1, ""))
             self.assertRegex(answer.stderr, r"\AThe agent's instructions are too long: \d+ bytes, and the limit is 32768\. Make these files shorter:\n"
                              + "\n".join(rf"  /[^\n]+/{name} \({size} bytes\)" for name, size in
-                                         (("AGENTS.md", 18), ("CLAUDE.md", 20), ("AGENTS.md", 40000))) + r"\n\Z")
+                                         (("SYSTEM.md", 16), (r"\.pi/APPEND_SYSTEM.md", 19), ("AGENTS.md", 18), ("CLAUDE.md", 20), ("AGENTS.md", 40000))) + r"\n\Z")
+            (work / "AGENTS.md").unlink()
+            saved.write_text("{")
+            answer = ask()
+            print(answer.stderr.strip())
+            self.assertEqual(answer.returncode, 0)
+            self.assertNotIn("offline-rule-asked", answer.stdout)
+            self.assertIn(f"{unused} Croche Code could not read {saved.resolve()}. Repair or delete that file.\n", answer.stderr)
+            self.assertFalse(started.exists())
 
     def test_every_tool(self):
         self.assertEqual(self.reply("--tools", "+grep,+find,+ls"),
@@ -264,7 +285,18 @@ class BinaryOpen(unittest.TestCase):
             theme = Path(__file__).parents[1] / "packages/coding-agent/src/modes/interactive/theme/light.json"
             (home / ".croche-code/pi/themes/mine.json").write_text(json.dumps({**json.loads(theme.read_text()), "name": "mine"}))
             settings.write_text(json.dumps(own))
-            child, enter, until, ended = session("New session", 60)
+            # The question comes before anything of the folder is used. A later answer counts from /new.
+            write_skill(options["cwd"] / ".agents/skills", "from-this-folder", "made")
+            child, enter, until, ended = session("Its files can then give the agent instructions: .agents/skills.", 60)
+            enter(b"\x1b[B\x1b[B")
+            until("This folder is not trusted, so its .pi and .agents/skills files are not used. Use /trust to change that.")
+            self.assertEqual(json.loads((home / ".croche-code/pi/trust.json").read_text()), {str(options["cwd"].resolve()): False})
+            enter(b"/trust")
+            until("Saved answer: Do not trust")
+            enter(b"")
+            until("Saved. It counts from /new or the next start.")
+            enter(b"/new")
+            until("from-this-folder")
             until("/compact is a built-in command, so this template is not used")
             enter(b"/compact")
             until("Croche folds older context automatically.")
