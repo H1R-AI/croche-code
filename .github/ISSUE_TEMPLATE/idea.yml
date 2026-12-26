@@ -1,0 +1,8 @@
+name: Idea
+description: Something Croche Code should do.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes: { label: What you need, description: "What you want to get done, and how you do it today." }
+    validations: { required: true }

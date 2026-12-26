@@ -1,0 +1,26 @@
+{
+	"name": "croche-code",
+	"private": true,
+	"type": "module",
+	"workspaces": [
+		"packages/*"
+	],
+	"scripts": {
+		"build": "npm run build --workspace=packages/telemetry && npm run build --workspace=packages/schema && npm run build --workspace=packages/tui && npm run build --workspace=packages/codemode && npm run build --workspace=packages/mcp && npm run build --workspace=packages/ai && npm run build --workspace=packages/agent && npm run build --workspace=packages/coding-agent",
+		"test": "node --test croche/*.test.mjs"
+	},
+	"devDependencies": {
+		"@h1r-ai/croche": "0.8.3",
+		"@h1r-ai/croche-cli": "0.8.0",
+		"@types/node": "22.19.19",
+		"esbuild": "0.28.2",
+		"typescript": "7.0.2",
+		"undici": "8.12.4"
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"overrides": {
+		"protobufjs": "7.6.6"
+	}
+}

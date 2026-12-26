@@ -1,0 +1,27 @@
+name: Check
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  pi:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26.3.1
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - working-directory: packages/agent
+        run: node ../../node_modules/vitest/dist/cli.js --run test/agent-loop.test.ts test/agent.test.ts
+      - run: node --test croche/*.test.mjs
+      - working-directory: croche
+        run: node ../node_modules/vitest/dist/cli.js --run
+      - run: node croche/check-login.mjs
+      - run: python3 croche/install/test_install.py
+      - name: Build the program and check it
+        run: sh croche/ci-guard.sh
