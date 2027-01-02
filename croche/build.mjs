@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { checkOrigin,DEV_CLOUD } from "./origin.mjs";
 
 // Croche Code has its own version. The Croche packages it uses are pinned in package.json.
-const version = "0.8.6";
+const version = "0.8.7";
 const cloud = process.env.CROCHE_DEFAULT_CLOUD_URL ?? "https://api.croche.ai", dev = cloud===DEV_CLOUD;
 if(!dev&&cloud!=="https://api.croche.ai") throw Error("Unsupported CROCHE_DEFAULT_CLOUD_URL");
 // The npm SDK calls production. A DEV build takes a DEV-built package instead, for itself and for the apps it makes.
