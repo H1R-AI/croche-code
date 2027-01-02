@@ -10,7 +10,7 @@
 		"test": "node --test croche/*.test.mjs"
 	},
 	"devDependencies": {
-		"@h1r-ai/croche": "0.8.3",
+		"@h1r-ai/croche": "0.8.5",
 		"@h1r-ai/croche-cli": "0.8.0",
 		"@types/node": "22.19.19",
 		"esbuild": "0.28.2",
